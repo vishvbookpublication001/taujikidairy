@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Milkberry Admin Panel</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+  <div id="loginBox" class="min-h-screen flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-2xl p-6 space-y-4 shadow-xl">
+      <h1 class="text-xl font-bold text-amber-400">Milkberry Admin Login</h1>
+      <p class="text-xs text-slate-400">Supabase connection & admin PIN se login karein.</p>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Supabase URL</label>
+        <input id="sbUrl" type="text" value="https://vrfrwwfetchuecgbmazm.supabase.co"
+          class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Supabase Publishable Key</label>
+        <input id="sbKey" type="password" placeholder="sb_publishable_..."
+          class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <div>
+        <label class="block text-xs text-slate-400 mb-1">Admin PIN</label>
+        <input id="adminPin" type="password" placeholder="Enter PIN"
+          class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-sm" />
+      </div>
+      <p id="loginErr" class="text-xs text-rose-400 hidden"></p>
+      <button onclick="loginAdmin()"
+        class="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold py-2.5 rounded-lg text-sm transition">
+        Login to Admin
+      </button>
+    </div>
+  </div>
+
+  <div id="adminApp" class="hidden max-w-7xl mx-auto p-4 md:p-6 space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4">
+      <div>
+        <h1 class="text-2xl font-bold text-amber-400">Milkberry Admin Dashboard</h1>
+        <p class="text-xs text-slate-400">Customers, Deposits & Withdrawals Control</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="loadAllData()" class="bg-slate-800 hover:bg-slate-700 px-3 py-2 rounded-lg text-xs font-medium">
+          Refresh Data
+        </button>
+        <button onclick="logoutAdmin()" class="bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 border border-rose-700/50 px-3 py-2 rounded-lg text-xs font-medium">
+          Logout
+        </button>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">Total Customers</div>
+        <div id="statCustomers" class="text-2xl font-bold mt-1">0</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">Pending Withdrawals</div>
+        <div id="statPendingWd" class="text-2xl font-bold text-amber-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="text-xs text-slate-400">Paid Deposits</div>
+        <div id="statPaidDep" class="text-2xl font-bold text-emerald-400 mt-1">0</div>
+      </div>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+      <h2 class="font-semibold text-base text-amber-300">Withdrawals Queue</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">ID</th>
+              <th class="py-2 pr-3">Customer</th>
+              <th class="py-2 pr-3">Amount</th>
+              <th class="py-2 pr-3">Status</th>
+              <th class="py-2">Action</th>
+            </tr>
+          </thead>
+          <tbody id="wdTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+      <h2 class="font-semibold text-base text-emerald-300">Deposits / Payins</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Order ID</th>
+              <th class="py-2 pr-3">Customer</th>
+              <th class="py-2 pr-3">Amount</th>
+              <th class="py-2 pr-3">Status</th>
+            </tr>
+          </thead>
+          <tbody id="depTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+      <h2 class="font-semibold text-base text-sky-300">Customers</h2>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="text-slate-400 border-b border-slate-800">
+            <tr>
+              <th class="py-2 pr-3">Customer ID</th>
+              <th class="py-2 pr-3">Phone</th>
+              <th class="py-2 pr-3">Recharge Bal</th>
+              <th class="py-2 pr-3">Profit Bal</th>
+              <th class="py-2">VIP</th>
+            </tr>
+          </thead>
+          <tbody id="custTableBody" class="divide-y divide-slate-800/70"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const EXPECTED_PIN = '1234';
+    let sb = null;
+
+    function initClient(url, key) {
+      sb = window.supabase.createClient(url.trim(), key.trim());
+    }
+
+    function loginAdmin() {
+      const url = document.getElementById('sbUrl').value;
+      const key = document.getElementById('sbKey').value;
+      const pin = document.getElementById('adminPin').value;
+      const err = document.getElementById('loginErr');
+      err.classList.add('hidden');
+
+      if (!url || !key) {
+        err.textContent = 'Supabase URL aur Publishable Key dono bharo.';
+        err.classList.remove('hidden');
+        return;
+      }
+      if (pin !== EXPECTED_PIN) {
+        err.textContent = 'Galat Admin PIN (Default: 1234).';
+        err.classList.remove('hidden');
+        return;
+      }
+
+      sessionStorage.setItem('mb_admin_auth', JSON.stringify({ url, key }));
+      initClient(url, key);
+      document.getElementById('loginBox').classList.add('hidden');
+      document.getElementById('adminApp').classList.remove('hidden');
+      loadAllData();
+    }
+
+    function logoutAdmin() {
+      sessionStorage.removeItem('mb_admin_auth');
+      location.reload();
+    }
+
+    async function loadAllData() {
+      if (!sb) return;
+      const [custRes, depRes, wdRes] = await Promise.all([
+        sb.from('customers').select('*').limit(100),
+        sb.from('deposits').select('*').limit(100),
+        sb.from('withdrawals').select('*').limit(100)
+      ]);
+
+      const customers = custRes.data || [];
+      const deposits = depRes.data || [];
+      const withdrawals = wdRes.data || [];
+
+      document.getElementById('statCustomers').textContent = customers.length;
+      document.getElementById('statPendingWd').textContent =
+        withdrawals.filter((w) => String(w.status || '').toLowerCase().includes('process') || String(w.status || '').toLowerCase() === 'pending').length;
+      document.getElementById('statPaidDep').textContent =
+        deposits.filter((d) => String(d.status || '').toLowerCase() === 'paid').length;
+
+      document.getElementById('wdTableBody').innerHTML = withdrawals.map((w) => {
+        const id = w.id ?? '';
+        const status = w.status || 'In Processing';
+        return `
+          <tr>
+            <td class="py-2 pr-3 font-mono">${id}</td>
+            <td class="py-2 pr-3">${w.customer_id || '-'}</td>
+            <td class="py-2 pr-3">₹${Number(w.amount || 0)}</td>
+            <td class="py-2 pr-3"><span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-300">${status}</span></td>
+            <td class="py-2 space-x-2">
+              <button onclick="updateWithdrawal('${id}', 'Approved')" class="bg-emerald-600 hover:bg-emerald-500 px-2.5 py-1 rounded text-white">Approve</button>
+              <button onclick="updateWithdrawal('${id}', 'Rejected')" class="bg-rose-600 hover:bg-rose-500 px-2.5 py-1 rounded text-white">Reject</button>
+            </td>
+          </tr>
+        `;
+      }).join('') || '<tr><td colspan="5" class="py-3 text-slate-400">Koi withdrawal nahi mila.</td></tr>';
+
+      document.getElementById('depTableBody').innerHTML = deposits.map((d) => `
+        <tr>
+          <td class="py-2 pr-3 font-mono">${d.order_id || d.id || '-'}</td>
+          <td class="py-2 pr-3">${d.customer_id || '-'}</td>
+          <td class="py-2 pr-3">₹${Number(d.amount || 0)}</td>
+          <td class="py-2 pr-3">${d.status || '-'}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="4" class="py-3 text-slate-400">Koi deposit nahi mila.</td></tr>';
+
+      document.getElementById('custTableBody').innerHTML = customers.map((c) => `
+        <tr>
+          <td class="py-2 pr-3 font-mono">${c.customer_id || c.id || '-'}</td>
+          <td class="py-2 pr-3">${c.phone || '-'}</td>
+          <td class="py-2 pr-3">₹${Number(c.recharge_balance || 0)}</td>
+          <td class="py-2 pr-3">₹${Number(c.profit_balance || 0)}</td>
+          <td class="py-2">${c.vip_level ?? 0}</td>
+        </tr>
+      `).join('') || '<tr><td colspan="5" class="py-3 text-slate-400">Koi customer nahi mila.</td></tr>';
+    }
+
+    async function updateWithdrawal(id, status) {
+      if (!sb || !id) return;
+      const numericId = Number(id);
+      const filterVal = Number.isNaN(numericId) ? id : numericId;
+      await sb.from('withdrawals').update({ status }).eq('id', filterVal);
+      loadAllData();
+    }
+
+    const saved = sessionStorage.getItem('mb_admin_auth');
+    if (saved) {
+      try {
+        const { url, key } = JSON.parse(saved);
+        if (url && key) {
+          document.getElementById('sbUrl').value = url;
+          document.getElementById('sbKey').value = key;
+          initClient(url, key);
+          document.getElementById('loginBox').classList.add('hidden');
+          document.getElementById('adminApp').classList.remove('hidden');
+          loadAllData();
+        }
+      } catch (_) {}
+    }
+  </script>
+</body>
+</html>
