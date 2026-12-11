@@ -1,3 +1,5 @@
+import crypto from 'crypto';
+
 export default async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
@@ -11,13 +13,14 @@ export default async function handler(req, res) {
       return res.status(400).json({ error: 'Invalid recharge amount' });
     }
 
-    const merchantId = process.env.SUNPAY_MERCHANT_ID;
-    const payinApiKey = process.env.SUNPAY_API_KEY;
+    const apiKey = process.env.SUNPAY_API_KEY;
+    const apiSecret = process.env.SUNPAY_API_SECRET;
     const payinUrl = process.env.SUNPAY_PAYIN_URL;
+    const merchantId = process.env.SUNPAY_MERCHANT_ID;
 
-    if (!merchantId || !payinApiKey || !payinUrl) {
+    if (!apiKey || !apiSecret || !payinUrl) {
       return res.status(500).json({
-        error: 'Missing SunPay environment variables on Vercel (SUNPAY_MERCHANT_ID, SUNPAY_API_KEY, SUNPAY_PAYIN_URL)'
+        error: 'Missing SunPay env vars: SUNPAY_API_KEY, SUNPAY_API_SECRET, SUNPAY_PAYIN_URL'
       });
     }
 
@@ -25,9 +28,8 @@ export default async function handler(req, res) {
     const origin = req.headers.origin || 'https://taujikidairy.vercel.app';
     const returnUrl = `${origin}/?paid_order=${encodeURIComponent(orderId)}`;
 
-    const payload = {
-      merchant_id: merchantId,
-      api_key: payinApiKey,
+    const payloadObj = {
+      ...(merchantId ? { merchant_id: merchantId } : {}),
       order_id: orderId,
       amount: numAmount,
       customer_id: customerId || 'MB-1001',
@@ -36,13 +38,21 @@ export default async function handler(req, res) {
       return_url: returnUrl
     };
 
+    // Raw body string banakar HMAC-SHA256 signature generate karna
+    const rawBody = JSON.stringify(payloadObj);
+    const signature = crypto
+      .createHmac('sha256', apiSecret)
+      .update(rawBody)
+      .digest('hex');
+
     const response = await fetch(payinUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${payinApiKey}`
+        'x-api-key': apiKey,
+        'x-signature': signature
       },
-      body: JSON.stringify(payload)
+      body: rawBody
     });
 
     const data = await response.json().catch(() => ({}));
@@ -52,6 +62,8 @@ export default async function handler(req, res) {
       data.payment_url ||
       data.payUrl ||
       data.pay_url ||
+      data.checkoutUrl ||
+      data.checkout_url ||
       data.url ||
       data?.data?.paymentUrl ||
       data?.data?.payment_url ||
